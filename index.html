@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handoff</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div class="brand">HANDOFF</div>
+    <div class="tag">team assistant that picks up where you left off</div>
+  </header>
+
+  <nav class="tabs">
+    <button id="tab-handoff" class="tab active" type="button">Hand off</button>
+    <button id="tab-pickup" class="tab" type="button">Pick up</button>
+  </nav>
+
+  <section id="screen-handoff" class="screen">
+    <p class="lead">End of session. Write what the next session must know.</p>
+    <form id="handoff-form">
+      <label>Goal<textarea id="f-goal" rows="2" placeholder="What this work is for"></textarea></label>
+      <label>Decided<textarea id="f-decided" rows="2" placeholder="What was decided, one per line"></textarea></label>
+      <label>Next step<textarea id="f-next" rows="2" placeholder="The one thing to do first"></textarea></label>
+      <label>Constraints<textarea id="f-constraint" rows="2" placeholder="Rules that must hold"></textarea></label>
+      <label>Sources<textarea id="f-source" rows="2" placeholder="Links, docs, tickets"></textarea></label>
+      <button class="cta" type="submit">Seal the handoff</button>
+    </form>
+    <div id="seal-result" class="result hidden"></div>
+  </section>
+
+  <section id="screen-pickup" class="screen hidden">
+    <p class="lead">New session. Start exactly where the last one ended.</p>
+    <div class="searchrow">
+      <input id="q" type="search" placeholder="Search the memory">
+      <button id="q-go" class="cta" type="button">Search</button>
+    </div>
+    <div id="card" class="card hidden"></div>
+  </section>
+
+  <footer class="foot">
+    <span id="scope-line" class="scope"></span>
+    <span class="mark">0xleetv&#178;</span>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

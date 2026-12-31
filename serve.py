@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Static frontend + same-origin proxy to the local PowerContext Server.
-Run: python3 serve.py  (then open http://127.0.0.1:8000)"""
-import json, urllib.request
+Local run: python3 serve.py  (then open http://127.0.0.1:8000)
+Hosted run: PORT env sets the listen port (Hugging Face Spaces: 7860)."""
+import json, os, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 PC = "http://127.0.0.1:18080"
+PORT = int(os.environ.get("PORT", "8000"))
 
 class Handler(SimpleHTTPRequestHandler):
     def _proxy(self):
@@ -28,4 +30,4 @@ class Handler(SimpleHTTPRequestHandler):
         else: self.send_error(404)
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", 8000), Handler).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

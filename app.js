@@ -13,6 +13,13 @@ async function pc(path, body) {
   return r.json();
 }
 
+/* demo scope handed over by the host (scope.json), so a visitor needs zero setup */
+fetch("/scope.json").then(r => r.ok ? r.json() : null).then(d => {
+  if (d && d.scope_id && !localStorage.getItem("handoff.scope")) {
+    state.scope = d.scope_id; localStorage.setItem("handoff.scope", state.scope); scopeLine();
+  }
+}).catch(() => {});
+
 /* ---------- tabs ---------- */
 document.getElementById("tab-handoff").onclick = () => switchTab("handoff");
 document.getElementById("tab-pickup").onclick = () => switchTab("pickup");

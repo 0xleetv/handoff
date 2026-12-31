@@ -1,2 +1,4 @@
 .pc/
 __pycache__/
+serve.log
+*.log

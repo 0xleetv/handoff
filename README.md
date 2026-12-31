@@ -12,7 +12,7 @@ The creativity pitch: the handoff moment as a designed object you can see and pa
 
 ## Entry
 
-Submitted by comment on [oceanbase/powercontext#3630](https://github.com/oceanbase/powercontext/issues/3630) (no PR required for this track). Deadline: January 6, 2027, 12:00 Beijing (05:00 WAT).
+Comment on [oceanbase/powercontext#3630](https://github.com/oceanbase/powercontext/issues/3630) before the deadline: January 6, 2027, 05:00 WAT.
 
 ## Status
 

@@ -1,4 +1,4 @@
-const PC = "/pc"; // same-origin proxy to the PowerContext Server
+const PC = "/pc"; // same-origin proxy to the local PowerContext Server
 const state = { scope: localStorage.getItem("handoff.scope") || "" };
 
 const KINDS = { "f-goal":"goal", "f-decided":"decision", "f-next":"next-step",
@@ -13,7 +13,7 @@ async function pc(path, body) {
   return r.json();
 }
 
-// tabs
+/* ---------- tabs ---------- */
 document.getElementById("tab-handoff").onclick = () => switchTab("handoff");
 document.getElementById("tab-pickup").onclick = () => switchTab("pickup");
 function switchTab(which) {
@@ -21,10 +21,10 @@ function switchTab(which) {
     document.getElementById("tab-"+id).classList.toggle("active", id===which);
     document.getElementById("screen-"+id).classList.toggle("hidden", id!==which);
   }
-  if (which === "pickup") showLatest();
+  if (which === "pickup") showPickup();
 }
 
-// scope setup (asked once, stored locally)
+/* ---------- scope ---------- */
 function ensureScope() {
   if (state.scope) return true;
   const v = prompt("Scope ID to store the handoff in (create one with: powercontext scope create --title handoff-demo)");
@@ -39,52 +39,118 @@ document.getElementById("scope-line").onclick = () => {
 };
 scopeLine();
 
-// HAND OFF: each filled field becomes one versioned memory in the Scope
+/* ---------- helpers ---------- */
+const cite = (art) => [{ kind: "artifact",
+  artifact_ref: { family: art.family || "atomic-memory", artifact_id: art.artifact_id, revision: art.revision } }];
+const esc = (s) => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- HAND OFF ---------- */
 document.getElementById("handoff-form").onsubmit = async (e) => {
   e.preventDefault();
   if (!ensureScope()) return;
   const out = document.getElementById("seal-result");
-  const saved = [];
+  out.classList.add("hidden");
+  const lines = { goal:[], decision:[], "next-step":[], constraint:[], source:[] };
   try {
+    // 1. every line becomes one versioned memory in the Scope
     for (const [id, kind] of Object.entries(KINDS)) {
-      const text = document.getElementById(id).value.trim();
-      if (!text) continue;
-      for (const line of text.split("\n").filter(Boolean)) {
-        await pc("/v1/memory/remember", { scope_id: state.scope, kind, text: line, reason: "handoff card" });
-        saved.push([kind, line]);
+      const raw = document.getElementById(id).value.trim();
+      for (const line of raw.split("\n").map(s => s.trim()).filter(Boolean)) {
+        const r = await pc("/v1/memory/remember", { scope_id: state.scope, kind, text: line, reason: "handoff card" });
+        lines[kind].push({ text: line, artifact: r.records[0].artifact });
       }
     }
+    if (!lines.decision.length && !lines.constraint.length && !lines["next-step"].length && !lines.goal.length) {
+      out.classList.remove("hidden");
+      out.innerHTML = "<h3>Nothing to seal</h3><div class='muted'>All fields empty.</div>";
+      return;
+    }
+    // 2. build the handoff content from those memories and commit it
+    const stateStmts = [...lines.decision, ...lines.constraint]
+      .map(l => ({ text: l.text, citations: cite(l.artifact) }));
+    let nextAction = null;
+    if (lines["next-step"].length) {
+      const l = lines["next-step"][0];
+      nextAction = { text: l.text, citations: cite(l.artifact) };
+    }
+    const objective = lines.goal.length ? lines.goal[0].text
+      : (stateStmts[0] ? stateStmts[0].text : (nextAction ? nextAction.text : "Session ended"));
+    if (!stateStmts.length) {
+      const fallback = lines.goal[0] || lines["next-step"][0];
+      stateStmts.push({ text: objective, citations: cite(fallback.artifact) });
+    }
+    const disposition = document.getElementById("f-disposition").value;
+    const committed = await pc("/v1/handoff/commit", {
+      scope_id: state.scope,
+      handoff: {
+        schema: "powercontext.prepared-handoff.v1",
+        scope_id: state.scope,
+        base: null,
+        content: {
+          schema: "powercontext.handoff.v1",
+          objective, state: stateStmts, disposition, next_action: nextAction, omissions: []
+        }
+      }
+    });
+    // 3. show the sealed card
     out.classList.remove("hidden");
-    out.innerHTML = "<h3>Sealed</h3>" + (saved.length
-      ? saved.map(([k,t]) => `<div class="row"><b>${k}</b><span>${esc(t)}</span></div>`).join("")
-      : '<div class="muted">Nothing written: all fields empty.</div>');
+    out.innerHTML = "<h3>Sealed, revision " + (committed.reference ? committed.reference.revision : "?") + "</h3>" +
+      '<div class="row"><b>objective</b><span>' + esc(objective) + "</span></div>" +
+      stateStmts.map(s => '<div class="row"><b>decided</b><span>' + esc(s.text) + "</span></div>").join("") +
+      (nextAction ? '<div class="row"><b>next step</b><span>' + esc(nextAction.text) + "</span></div>" : "") +
+      '<div class="row"><b>state</b><span>' + esc(disposition) + "</span></div>" +
+      '<div class="muted">Saved as versioned PowerContext memory. The next session picks it up on the Pick up tab.</div>';
   } catch (err) {
     out.classList.remove("hidden");
-    out.innerHTML = `<h3>Failed</h3><div class="muted">${esc(String(err.message||err))}</div>`;
+    out.innerHTML = "<h3>Failed</h3><div class='muted'>" + esc(String(err.message || err)) + "</div>";
   }
 };
 
-// PICK UP: the latest entries are the card; search filters them
-async function showLatest(){ renderCard(await pc("/v1/memory/entries/list", { scope_id: state.scope })); }
-document.getElementById("q-go").onclick = async () => {
-  if (!ensureScope()) return;
-  const q = document.getElementById("q").value.trim();
-  if (!q) return showLatest();
-  const r = await pc("/v1/memory/search", { scope_id: state.scope, query: q, limit: 8 });
-  renderCard({ entries: (r.hits||[]).map(h => h.memory) });
-};
-
-function renderCard(data) {
+/* ---------- PICK UP ---------- */
+async function showPickup() {
+  if (!state.scope) { renderEmpty(); return; }
+  try {
+    const rep = await pc("/v1/handoff-reports/get", { selection: { mode: "exact", scope_ids: [state.scope] } });
+    const sc = rep.report && rep.report.scopes && rep.report.scopes[0];
+    if (sc && sc.content) return renderHandoff(sc.content);
+  } catch (e) { /* fall through to memory view */ }
+  const data = await pc("/v1/memory/entries/list", { scope_id: state.scope });
+  renderMemoryCard(data.entries || []);
+}
+function renderEmpty() {
   const card = document.getElementById("card");
   card.classList.remove("hidden");
-  const entries = (data && data.entries) || [];
-  if (!entries.length) { card.innerHTML = "<h3>Handoff</h3><div class='muted'>Empty memory. Seal a handoff first.</div>"; return; }
+  card.innerHTML = "<h3>Pick up here</h3><div class='muted'>No scope set yet. Seal a handoff first.</div>";
+}
+function dispositionBadge(d) {
+  const map = { continuable: "continuable", blocked: "blocked", complete: "complete" };
+  return '<span class="badge ' + (map[d] || "") + '">' + esc(d || "unknown") + "</span>";
+}
+function renderHandoff(c) {
+  const card = document.getElementById("card");
+  card.classList.remove("hidden");
+  card.innerHTML = "<h3>Pick up here " + dispositionBadge(c.disposition) + "</h3>" +
+    '<div class="row"><b>objective</b><span>' + esc(c.objective) + "</span></div>" +
+    (c.state || []).map(s => '<div class="row"><b>decided</b><span>' + esc(s.text) + "</span></div>").join("") +
+    (c.next_action ? '<div class="row"><b>next step</b><span>' + esc(c.next_action.text) + "</span></div>" : "") +
+    '<div class="muted">Straight from the PowerContext handoff artifact.</div>';
+}
+function renderMemoryCard(entries) {
+  const card = document.getElementById("card");
+  card.classList.remove("hidden");
+  if (!entries.length) { card.innerHTML = "<h3>Pick up here</h3><div class='muted'>Empty memory. Seal a handoff first.</div>"; return; }
   const byKind = {};
   for (const e of entries) (byKind[e.kind] = byKind[e.kind] || []).push(e.text);
   card.innerHTML = "<h3>Pick up here</h3>" +
     ["goal","decision","next-step","constraint","source"]
       .filter(k => byKind[k])
-      .map(k => `<div class="row"><b>${k}</b><span>${esc(byKind[k].join("\n"))}</span></div>`).join("");
+      .map(k => '<div class="row"><b>' + k + '</b><span>' + esc(byKind[k].join("\n")) + "</span></div>").join("");
 }
 
-function esc(s){ return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+document.getElementById("q-go").onclick = async () => {
+  if (!ensureScope()) return;
+  const q = document.getElementById("q").value.trim();
+  if (!q) return showPickup();
+  const r = await pc("/v1/memory/search", { scope_id: state.scope, query: q, limit: 8 });
+  renderMemoryCard((r.hits || []).map(h => h.memory));
+};

@@ -22,10 +22,14 @@
     <p class="lead">End of session. Write what the next session must know.</p>
     <form id="handoff-form">
       <label>Goal<textarea id="f-goal" rows="2" placeholder="What this work is for"></textarea></label>
-      <label>Decided<textarea id="f-decided" rows="2" placeholder="What was decided, one per line"></textarea></label>
+      <label>Decided<textarea id="f-decided" rows="3" placeholder="What was decided, one per line"></textarea></label>
       <label>Next step<textarea id="f-next" rows="2" placeholder="The one thing to do first"></textarea></label>
       <label>Constraints<textarea id="f-constraint" rows="2" placeholder="Rules that must hold"></textarea></label>
-      <label>Sources<textarea id="f-source" rows="2" placeholder="Links, docs, tickets"></textarea></label>
+      <label>State<select id="f-disposition">
+        <option value="continuable">continuable</option>
+        <option value="blocked">blocked</option>
+        <option value="complete">complete</option>
+      </select></label>
       <button class="cta" type="submit">Seal the handoff</button>
     </form>
     <div id="seal-result" class="result hidden"></div>

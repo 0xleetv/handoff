@@ -212,15 +212,32 @@ function dispositionBadge(d) {
   const map = { continuable: "continuable", blocked: "blocked", complete: "complete" };
   return '<span class="badge ' + (map[d] || "") + '">' + esc(d || "unknown") + "</span>";
 }
-function renderHandoff(c) {
+async function renderHandoff(c) {
   const card = document.getElementById("card");
   card.classList.remove("hidden");
+  /* the versioned memory behind the card: every sealed line, deduped, with its kind */
+  let log = "";
+  try {
+    const data = await pc("/v1/memory/entries/list", { scope_id: state.scope });
+    const seen = {};
+    const entries = (data.entries || []).filter(e => {
+      if (!e || !e.text) return false;
+      const key = (e.kind || "") + "|" + e.text;
+      if (seen[key]) return false;
+      seen[key] = true; return true;
+    });
+    if (entries.length) {
+      log = '<div class="log"><span class="loghead">Versioned memory</span>' + entries.map(e =>
+        '<div class="logline"><span class="k">' + esc(e.kind || "memory") + '</span><span class="t">' + esc(e.text) + "</span></div>"
+      ).join("") + "</div>";
+    }
+  } catch (e2) { /* the handoff rows stand on their own */ }
   card.innerHTML = "<h3>Pick up here " + dispositionBadge(c.disposition) + "</h3>" +
     '<div class="row"><b>objective</b><span>' + esc(c.objective) + "</span></div>" +
     (c.state || []).map(s => row("decided", s.text)).join("") +
     (c.omissions || []).map(o => row("constraint", o.text)).join("") +
     (c.next_action ? '<div class="row"><b>next step</b><span>' + esc(c.next_action.text) + "</span></div>" : "") +
-    '<div class="muted">Straight from the PowerContext handoff artifact.</div>';
+    '<div class="muted">Straight from the PowerContext handoff artifact.</div>' + log;
 }
 function renderMemoryCard(entries) {
   const card = document.getElementById("card");

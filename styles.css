@@ -138,15 +138,22 @@ html.settled .top,html.settled .tabs,html.settled .lead,html.settled #handoff-fo
 
 /* pickup showcase: the returned card owns the room under the search bar, no dead space */
 #screen-pickup:not(.hidden){flex:1;display:flex;flex-direction:column;min-height:0}
-#card:not(.hidden){flex:1;display:flex;flex-direction:column;justify-content:space-evenly;
-  padding:28px 22px;margin-top:18px;min-height:min(74vh,560px)}
+/* the memory fills the screen: no dead gap above or below; the card takes the full
+   space under the search bar and scrolls inside itself, the page frame stays put */
+body:has(#screen-pickup:not(.hidden)) .top{margin-top:0}
+body:has(#screen-pickup:not(.hidden)) #screen-pickup{flex:1;min-height:0;display:flex;flex-direction:column}
+body:has(#screen-pickup:not(.hidden)) .lead{margin-bottom:16px}
+#card:not(.hidden){flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;
+  padding:18px 20px;margin-top:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;scrollbar-color:rgba(96,150,255,.35) transparent}
 #card h3{margin-bottom:4px;font-size:14px}
-#card .row{margin-bottom:0;padding:12px 0}
-#card .row b{margin-bottom:7px}
-#card .row span{font-size:17px;line-height:1.55}
+#card .row{margin-bottom:0;padding:11px 0}
+#card .row b{margin-bottom:6px}
+#card .row span{font-size:16px;line-height:1.5}
+/* versioned memory log: every sealed line, with the memory behind it */
+#card .log{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+#card .loghead{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+#card .logline{display:flex;gap:10px;align-items:baseline;padding:6px 0;font-size:13px;line-height:1.45}
+#card .logline .k{flex:none;width:76px;color:var(--blue);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+#card .logline .t{flex:1}
 
-/* phone: the returned card runs taller than the screen, so the demo scroll has real room */
-@media (max-width:899px){
-  #screen-pickup:not(.hidden){overflow-y:auto}
-  #card:not(.hidden){min-height:165vh}
-}

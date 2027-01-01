@@ -138,6 +138,15 @@ html.settled .top,html.settled .tabs,html.settled .lead,html.settled #handoff-fo
 
 /* pickup showcase: the returned card owns the room under the search bar, no dead space */
 #screen-pickup:not(.hidden){flex:1;display:flex;flex-direction:column;min-height:0}
+/* seal loading: the bar recedes a touch, a ring spins inside it and the label
+   counts the seal along; when it lands, the sealed card takes over with its pop */
+.cta{transition:transform .3s var(--ease),box-shadow .3s var(--ease),opacity .3s var(--ease)}
+.cta.sealing{transform:scale(.985);opacity:.88;pointer-events:none}
+.cta .spin{display:inline-block;width:15px;height:15px;margin-right:9px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.35);border-top-color:#fff;vertical-align:-2px;
+  animation:spin .75s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
 /* the memory fills the screen: no dead gap above or below; the card takes the full
    space under the search bar and scrolls inside itself, the page frame stays put */
 body:has(#screen-pickup:not(.hidden)) .top{margin-top:0}

@@ -114,16 +114,31 @@ document.getElementById("handoff-form").onsubmit = async (e) => {
   if (!ensureScope()) return;
   const out = document.getElementById("seal-result");
   out.classList.add("hidden");
+  /* the seal button becomes its own progress: a spinning ring plus how far the seal
+     has come, so nobody clicks and waits blind; when it lands, the card pops in */
+  const sealBtn = document.querySelector("#handoff-form .cta");
+  const sealLabel = sealBtn.textContent;
+  const sealStep = (t) => { sealBtn.classList.add("sealing"); sealBtn.disabled = true;
+    sealBtn.innerHTML = '<span class="spin"></span><span>' + esc(t) + "</span>"; };
+  const sealDone = () => { sealBtn.classList.remove("sealing"); sealBtn.disabled = false; sealBtn.textContent = sealLabel; };
+  let totalLines = 0;
+  for (const id of Object.keys(KINDS)) {
+    const el = document.getElementById(id);
+    if (el) totalLines += el.value.split("\n").map(s => s.trim()).filter(Boolean).length;
+  }
   const lines = { goal:[], decision:[], "next-step":[], constraint:[], source:[] };
   try {
     // 1. every line becomes one versioned memory in the Scope
+    let done = 0;
     for (const [id, kind] of Object.entries(KINDS)) {
       const el = document.getElementById(id);
       if (!el) continue; /* a section the current layout does not show */
       const raw = el.value.trim();
       for (const line of raw.split("\n").map(s => s.trim()).filter(Boolean)) {
+        sealStep("Sealing " + (done + 1) + "/" + totalLines);
         const r = await pc("/v1/memory/remember", { scope_id: state.scope, kind, text: line, reason: "handoff card" });
         lines[kind].push({ text: line, artifact: r.records[0].artifact });
+        done++;
       }
     }
     if (!lines.decision.length && !lines.constraint.length && !lines["next-step"].length && !lines.goal.length) {
@@ -147,6 +162,7 @@ document.getElementById("handoff-form").onsubmit = async (e) => {
       stateStmts.push({ text: objective, citations: cite(fallback.artifact) });
     }
     const disposition = document.getElementById("f-disposition").value;
+    sealStep("Committing the revision\u2026");
     const committed = await sealCommit({
       schema: "powercontext.prepared-handoff.v1",
       scope_id: state.scope,
@@ -156,6 +172,7 @@ document.getElementById("handoff-form").onsubmit = async (e) => {
       }
     });
     // 3. show the sealed card
+    sealDone();
     out.classList.remove("hidden");
     out.innerHTML = "<h3>Sealed, revision " + (committed.reference ? committed.reference.revision : "?") + "</h3>" +
       '<div class="row"><b>objective</b><span>' + esc(objective) + "</span></div>" +
@@ -165,6 +182,7 @@ document.getElementById("handoff-form").onsubmit = async (e) => {
       '<div class="row"><b>state</b><span>' + esc(disposition) + "</span></div>" +
       '<div class="muted">Saved as versioned PowerContext memory. The next session picks it up on the Pick up tab.</div>';
   } catch (err) {
+    sealDone();
     out.classList.remove("hidden");
     out.innerHTML = "<h3>Failed</h3><div class='muted'>" + esc(String(err.message || err)) + "</div>";
   }

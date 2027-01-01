@@ -144,3 +144,9 @@ html.settled .top,html.settled .tabs,html.settled .lead,html.settled #handoff-fo
 #card .row{margin-bottom:0;padding:12px 0}
 #card .row b{margin-bottom:7px}
 #card .row span{font-size:17px;line-height:1.55}
+
+/* phone: the returned card runs taller than the screen, so the demo scroll has real room */
+@media (max-width:899px){
+  #screen-pickup:not(.hidden){overflow-y:auto}
+  #card:not(.hidden){min-height:165vh}
+}
